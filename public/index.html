@@ -117,8 +117,8 @@
             <input id="avoid" type="text" placeholder="低清晰度、文字错误、变形手指" />
             <div class="workflow-grid" aria-label="创作预设">
               <button type="button" class="workflow-chip active" data-workflow="fast">
-                <b>省钱快出</b>
-                <span>1K 方图 · 快速试稿</span>
+                <b>自适应快出</b>
+                <span>自动匹配 · 快速试稿</span>
               </button>
               <button type="button" class="workflow-chip" data-workflow="standard">
                 <b>标准成片</b>
@@ -161,6 +161,17 @@
               <span>上传 PNG</span>
             </label>
             <div class="thumb-strip" id="maskPreview"></div>
+
+            <div class="section-title slim-title markup-only">
+              <span>Markup</span>
+              <button class="mini-button" id="clearMarkup" type="button">移除</button>
+            </div>
+            <label class="dropzone compact markup-only">
+              <input id="markupImage" type="file" accept="image/png" />
+              <svg><use href="#icon-upload"></use></svg>
+              <span>上传透明引导图 PNG</span>
+            </label>
+            <div class="thumb-strip markup-only" id="markupPreview"></div>
           </section>
 
           <section class="panel-section">
@@ -168,7 +179,16 @@
               <label>
                 模型
                 <select id="model">
-                  <option value="gpt-image-2">gpt-image-2</option>
+                  <option value="gpt-image-2" selected>gpt-image-2</option>
+                  <optgroup label="GPT Image 2.6">
+                    <option value="gpt-image-2.6">gpt-image-2.6</option>
+                    <option value="gpt-image-2.6-flare">2.6 Flare</option>
+                    <option value="gpt-image-2.6-sunburst">2.6 Sunburst</option>
+                  </optgroup>
+                  <optgroup label="GPT Image 2.5">
+                    <option value="gpt-image-2.5-flare">2.5 Flare</option>
+                    <option value="gpt-image-2.5-sunburst">2.5 Sunburst</option>
+                  </optgroup>
                   <option value="gpt-image-1.5">gpt-image-1.5</option>
                   <option value="gpt-image-1">gpt-image-1</option>
                   <option value="gpt-image-1-mini">gpt-image-1-mini</option>
@@ -186,8 +206,8 @@
               <label>
                 尺寸
                 <select id="size">
-                  <option value="auto">auto</option>
-                  <option value="1024x1024" selected>1024 x 1024</option>
+                  <option value="auto" selected>auto（自适应）</option>
+                  <option value="1024x1024">1024 x 1024</option>
                   <option value="1536x1024">1536 x 1024</option>
                   <option value="1024x1536">1024 x 1536</option>
                   <option value="2048x2048">2048 x 2048</option>
@@ -218,8 +238,8 @@
               <label>
                 尺寸预设
                 <select id="resolutionTier">
-                  <option value="auto">自动匹配尺寸</option>
-                  <option value="1k-square" selected>1K 方图 1024x1024</option>
+                  <option value="auto" selected>自动匹配尺寸</option>
+                  <option value="1k-square">1K 方图 1024x1024</option>
                   <option value="1k-wide">1K 横图 1536x1024</option>
                   <option value="1k-tall">1K 竖图 1024x1536</option>
                   <option value="2k-square">2K 方图 2048x2048</option>
@@ -250,6 +270,8 @@
                   <option value="low">low</option>
                   <option value="medium">medium</option>
                   <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                  <option value="max">max</option>
                 </select>
               </label>
               <label>
@@ -284,11 +306,59 @@
                   <option value="png">png</option>
                   <option value="jpeg">jpeg</option>
                   <option value="webp">webp</option>
+                  <option value="gif">gif（动态图）</option>
+                  <option value="svg">svg（矢量图）</option>
                 </select>
               </label>
               <label>
                 压缩
                 <input id="compression" type="range" min="0" max="100" value="90" />
+              </label>
+              <label class="image26-only">
+                复杂度
+                <select id="complexity">
+                  <option value="auto">auto</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                </select>
+              </label>
+              <label class="gif-only hidden">
+                GIF 动效
+                <select id="gifMotion">
+                  <option value="high">高刷 · 16 帧 / 50 ms</option>
+                  <option value="smooth" selected>流畅 · 16 帧 / 70 ms</option>
+                  <option value="balanced">自然 · 12 帧 / 120 ms</option>
+                  <option value="slow">慢动作 · 12 帧 / 260 ms</option>
+                  <option value="custom">自定义</option>
+                </select>
+              </label>
+              <label class="gif-only hidden">
+                GIF 帧数
+                <input id="frameCount" type="number" min="2" max="16" step="1" value="16" />
+              </label>
+              <label class="gif-only hidden">
+                GIF 帧间隔
+                <input id="frameDuration" type="number" min="20" max="655350" step="10" value="70" />
+              </label>
+              <output id="gifTimingHint" class="gif-only hidden gif-timing-hint" aria-live="polite">14.3 FPS · 1.12 秒循环</output>
+              <p class="gif-only hidden gif-compat-note">GIF 兼容模式会省略质量与复杂度，优先保证动态输出。</p>
+              <label class="svg-only hidden">
+                SVG 作者模型
+                <input id="svgModel" type="text" autocomplete="off" placeholder="可选" />
+              </label>
+              <label class="svg-only hidden">
+                SVG 推理强度
+                <select id="svgReasoning">
+                  <option value="auto">auto</option>
+                  <option value="none">none</option>
+                  <option value="minimal">minimal</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                  <option value="max">max</option>
+                </select>
               </label>
               <label>
                 审核
@@ -306,7 +376,7 @@
                 </select>
               </label>
             </div>
-            <div class="cost-box" id="costEstimate">尺寸说明：默认 1024x1024，生成后会完整等比例显示。</div>
+            <div class="cost-box" id="costEstimate">尺寸说明：默认自动匹配，生成后会完整等比例显示。</div>
           </section>
 
           <section class="panel-section">
@@ -383,7 +453,7 @@
               <div class="engine-meter">
                 <span>生成能量</span>
               </div>
-              <div class="engine-row"><b>输出规格</b><span id="engineTier">1K · 1024x1024</span></div>
+              <div class="engine-row"><b>输出规格</b><span id="engineTier">auto · 自动尺寸</span></div>
               <div class="engine-row"><b>模式</b><span id="engineMode">省钱模式</span></div>
             </div>
             <div class="inspector-card inspector-history-card">
@@ -404,6 +474,7 @@
                 <button class="mini-button" id="exportHistory" type="button">导出</button>
               </div>
               <div class="history-grid side-history-grid" id="history"></div>
+              <input id="historySourceImages" class="hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple />
             </div>
             <div class="inspector-card diagnosis-card">
               <div class="section-title">
@@ -455,9 +526,47 @@
           <input id="rememberKey" type="checkbox" checked />
           <span>记住这些接口配置</span>
         </label>
+        <section class="capability-check" aria-labelledby="capabilityTitle">
+          <div class="capability-check-head">
+            <div>
+              <h3 id="capabilityTitle">编辑能力检测</h3>
+              <p>实际发送最多两次 1K 请求，检测参考图与 Mask 局部修改。</p>
+            </div>
+            <span class="capability-summary" id="capabilitySummary">未检测</span>
+          </div>
+          <div class="capability-rows" id="capabilityResults" aria-live="polite">
+            <div class="capability-row" data-capability="reference">
+              <span class="capability-dot"></span>
+              <b>参考图生成</b>
+              <span id="capabilityReference">等待检测</span>
+            </div>
+            <div class="capability-row" data-capability="mask">
+              <span class="capability-dot"></span>
+              <b>Mask 局部修改</b>
+              <span id="capabilityMask">等待检测</span>
+            </div>
+            <div class="capability-row" data-capability="preservation">
+              <span class="capability-dot"></span>
+              <b>未选区域保护</b>
+              <span id="capabilityPreservation">等待检测</span>
+            </div>
+          </div>
+          <div class="capability-preview hidden" id="capabilityPreview">
+            <figure>
+              <img id="capabilitySourcePreview" alt="能力检测原图" />
+              <figcaption>测试原图</figcaption>
+            </figure>
+            <figure>
+              <img id="capabilityResultPreview" alt="Mask 检测结果" />
+              <figcaption>Mask 结果</figcaption>
+            </figure>
+          </div>
+          <p class="capability-detail" id="capabilityDetail">检测只保存能力结论，不保存 Key 和测试图片。</p>
+        </section>
         <menu class="dialog-actions">
           <button class="ghost-button" id="forgetKey" type="button">清空 Key</button>
           <button class="ghost-button" id="testConnection" type="button">测试接口</button>
+          <button class="ghost-button capability-button" id="testCapabilities" type="button">检测编辑能力</button>
           <button class="primary-button" id="saveKey" value="default" type="submit">保存</button>
         </menu>
       </form>
@@ -470,6 +579,12 @@
         </div>
         <div class="card-body">
           <p></p>
+          <div class="continuation-row" aria-label="继续创作">
+            <button class="continue-chip" data-continue="reference" type="button">作为参考</button>
+            <button class="continue-chip" data-continue="style" type="button">借鉴风格</button>
+            <button class="continue-chip" data-continue="subject" type="button">保持主体</button>
+            <button class="continue-chip restore-input hidden" data-continue="restore" type="button">恢复原型</button>
+          </div>
           <div class="card-actions">
             <button class="icon-button view-image" type="button" aria-label="查看大图" title="查看大图">
               <svg><use href="#icon-image"></use></svg>

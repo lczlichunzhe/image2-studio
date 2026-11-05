@@ -11,6 +11,8 @@ pnpm-debug.log*
 dist/
 build/
 .cache/
+.playwright-cli/
+output/
 .DS_Store
 Thumbs.db
 .gitconfig-global

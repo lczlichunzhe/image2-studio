@@ -4,7 +4,8 @@
   "private": true,
   "description": "Local AI image generation studio for OpenAI Images API.",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
