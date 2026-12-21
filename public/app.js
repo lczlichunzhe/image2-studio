@@ -641,6 +641,111 @@ function imageMimeType(format) {
   return `image/${value}`;
 }
 
+function inspectBase64ImageValue(value, fallbackFormat = "png") {
+  const clean = String(value || "").replace(/\s+/g, "");
+  const requested = String(fallbackFormat || "png").toLowerCase() === "jpg"
+    ? "jpeg"
+    : String(fallbackFormat || "png").toLowerCase();
+  let format = requested === "jpg" ? "jpeg" : requested;
+  let animated = ["gif", "png", "jpeg", "webp"].includes(format) ? false : null;
+  let frameCount = ["png", "jpeg"].includes(format) ? 1 : 0;
+
+  try {
+    const prefix = atob(clean.slice(0, 192));
+    if (prefix.startsWith("GIF87a") || prefix.startsWith("GIF89a")) {
+      format = "gif";
+      animated = true;
+      frameCount = 0;
+      if (clean.length <= 32 * 1024 * 1024) {
+        const raw = atob(clean);
+        let separators = 0;
+        for (let index = 0; index < raw.length; index += 1) {
+          if (raw.charCodeAt(index) === 0x2c) separators += 1;
+        }
+        frameCount = separators;
+        animated = separators > 1;
+      }
+    } else if (
+      prefix.charCodeAt(0) === 0x89 &&
+      prefix.slice(1, 4) === "PNG" &&
+      prefix.charCodeAt(4) === 0x0d
+    ) {
+      format = "png";
+      animated = false;
+      frameCount = 1;
+    } else if (prefix.charCodeAt(0) === 0xff && prefix.charCodeAt(1) === 0xd8) {
+      format = "jpeg";
+      animated = false;
+      frameCount = 1;
+    } else if (prefix.startsWith("RIFF") && prefix.slice(8, 12) === "WEBP") {
+      format = "webp";
+      animated = prefix.includes("ANIM");
+      frameCount = 1;
+    } else if (/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(prefix)) {
+      format = "svg";
+      animated = null;
+      frameCount = 0;
+    }
+  } catch {
+    // Keep the requested format when the provider returns malformed base64.
+  }
+
+  return {
+    mime: imageMimeType(format),
+    format,
+    animated,
+    frameCount
+  };
+}
+
+function normalizeApiImageResponse(data, context = {}) {
+  const requestedFormat = String(context.format || "png").toLowerCase();
+  const requestedSize = context.size || "";
+  const apiSize = data?.apiSize || context.apiSize || "";
+  const items = Array.isArray(data?.data)
+    ? data.data.map((item) => {
+      if (item?.b64_json && !item.dataUrl && !item.url) {
+        const inspected = inspectBase64ImageValue(item.b64_json, requestedFormat);
+        return {
+          ...item,
+          dataUrl: `data:${inspected.mime};base64,${item.b64_json}`,
+          format: item.format || inspected.format,
+          requestedFormat: item.requestedFormat || requestedFormat,
+          animated: typeof item.animated === "boolean" ? item.animated : inspected.animated,
+          frameCount: Number(item.frameCount) || inspected.frameCount,
+          apiSize: item.apiSize || apiSize,
+          requestedSize: item.requestedSize || data.requestedSize || requestedSize,
+          fallbackSize: item.fallbackSize || data.fallbackSize || ""
+        };
+      }
+
+      const src = item?.dataUrl || item?.url || "";
+      const hasExplicitFormat = /^data:image\//i.test(src) || /\.[a-z0-9]+(?:[?#]|$)/i.test(src);
+      const format = item?.format || (hasExplicitFormat ? inferFormat(src) : requestedFormat);
+      const fallbackAnimated = format === "gif" ? null : format === "svg" ? null : false;
+      return {
+        ...item,
+        format,
+        requestedFormat: item.requestedFormat || requestedFormat,
+        animated: typeof item.animated === "boolean" ? item.animated : fallbackAnimated,
+        frameCount: Number(item.frameCount) || (["png", "jpeg", "jpg", "webp"].includes(format) ? 1 : 0),
+        apiSize: item.apiSize || apiSize,
+        requestedSize: item.requestedSize || data.requestedSize || requestedSize,
+        fallbackSize: item.fallbackSize || data.fallbackSize || ""
+      };
+    })
+    : data?.data;
+
+  return {
+    ...data,
+    data: items,
+    requestedFormat: data?.requestedFormat || requestedFormat,
+    requestedSize: data?.requestedSize || requestedSize,
+    apiSize,
+    fallbackSize: data?.fallbackSize || ""
+  };
+}
+
 function getModel() {
   return els.model.value === "custom"
     ? els.customModel.value.trim()
@@ -879,11 +984,16 @@ async function requestCapabilityTest(settings, payload, allowQualityFallback = t
     method: "POST",
     headers: {
       "content-type": "application/json",
+      "x-image-route": "edits",
       ...apiConfigHeaders(settings)
     },
     body: JSON.stringify(payload)
   });
-  const data = await readJsonResponse(response);
+  const data = normalizeApiImageResponse(await readJsonResponse(response), {
+    format: payload.output_format || "png",
+    size: payload.size || "auto",
+    apiSize: payload.size || "auto"
+  });
   if (!response.ok) {
     const errorMessage = data.error || data.details?.error?.message || "上游没有返回明确错误。";
     if (allowQualityFallback && payload.quality === "low" && /quality|质量/i.test(errorMessage)) {
@@ -1400,6 +1510,7 @@ async function generateImages() {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        "x-image-route": state.mode === "edit" ? "edits" : "generations",
         ...apiConfigHeaders({
           apiKey: key,
           apiBaseUrl: state.settings.apiBaseUrl || "https://api.openai.com/v1",
@@ -1413,10 +1524,15 @@ async function generateImages() {
     if (!response.ok) {
       throw new Error(data.error || data.details?.error?.message || "生成失败。");
     }
-    const images = (data.data || []).filter((item) => item.dataUrl || item.url);
+    const normalizedData = normalizeApiImageResponse(data, {
+      format: els.format.value,
+      size: getApiSize(),
+      apiSize: getApiSize()
+    });
+    const images = (normalizedData.data || []).filter((item) => item.dataUrl || item.url);
     if (!images.length) throw new Error("接口没有返回图片。");
     const durationMs = Math.round(performance.now() - startedAt);
-    const apiSize = data.apiSize || data.fallbackSize || getApiSize();
+    const apiSize = normalizedData.apiSize || normalizedData.fallbackSize || getApiSize();
     const inputAssets = historyInput.inputReferences.map(historyAssetMeta);
     const maskAsset = historyInput.inputMask ? historyAssetMeta(historyInput.inputMask) : null;
     const markupAsset = historyInput.inputMarkup ? historyAssetMeta(historyInput.inputMarkup) : null;
@@ -1425,8 +1541,8 @@ async function generateImages() {
       createdAt: requestedAt,
       durationMs,
       apiSize: image.apiSize || apiSize,
-      requestedSize: image.requestedSize || data.requestedSize || getApiSize(),
-      fallbackSize: image.fallbackSize || data.fallbackSize || "",
+      requestedSize: image.requestedSize || normalizedData.requestedSize || getApiSize(),
+      fallbackSize: image.fallbackSize || normalizedData.fallbackSize || "",
       inputAssets,
       maskAsset,
       markupAsset,

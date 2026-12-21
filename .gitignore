@@ -11,6 +11,7 @@ pnpm-debug.log*
 dist/
 build/
 .cache/
+.wrangler/
 .playwright-cli/
 output/
 .DS_Store

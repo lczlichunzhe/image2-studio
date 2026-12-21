@@ -267,7 +267,23 @@ public/index.html
 - Vercel
 - 自己的 VPS
 
-### Render 免费在线版
+### Cloudflare Pages 免费在线版（推荐，无需银行卡）
+
+项目已经包含 `functions/` 代理函数和 `wrangler.toml`，可以直接部署到 Cloudflare Pages Free：
+
+1. 打开 Cloudflare Dashboard，进入 `Workers & Pages`
+2. 点击创建，选择 `Pages`，然后连接 GitHub
+3. 选择仓库 `lczlichunzhe/image2-studio`
+4. Framework preset 选择 `None`
+5. Build command 留空
+6. Build output directory 填写 `public`
+7. 保存并部署
+
+Cloudflare 会自动识别根目录的 `functions/`。部署后会生成 `https://image2-studio.pages.dev` 地址，可以给朋友直接使用。
+
+Cloudflare Workers Free 通常不需要绑定银行卡，每天有 100,000 次 Functions 请求额度，静态页面请求不计入额度。免费 Workers 单次 CPU 时间较短，因此本项目让 Cloudflare 只做流式代理，图片格式检查和帧数识别放在浏览器完成，避免大图和 GIF 请求被限制。
+
+### Render 免费在线版（部分账号会要求绑卡）
 
 仓库已经包含 `render.yaml`，可以一键创建免费 Web Service：
 
@@ -281,7 +297,7 @@ public/index.html
 4. 等待构建完成，Render 会生成 `https://*.onrender.com` 地址
 5. 把生成后的网址发给朋友即可
 
-免费版闲置一段时间后会休眠，下次打开可能需要等待约 30 到 60 秒。不要把 API Key 写进 Render 环境变量，使用者在页面右上角填写自己的 Base URL 和 Key 即可。
+Render 的某些新账号即使选择 Free 也会被要求添加银行卡验证，页面会显示 `Add Card`。不想绑卡时请使用上面的 Cloudflare Pages 方案。不要把 API Key 写进托管的环境变量，使用者在页面右上角填写自己的 Base URL 和 Key 即可。
 
 启动命令：
 
@@ -304,8 +320,12 @@ image2-studio/
 │   ├── index.html
 │   ├── app.js
 │   └── styles.css
+├── functions/
+│   └── api/
+│       └── [[path]].js
 ├── server.js
 ├── package.json
+├── wrangler.toml
 ├── render.yaml
 ├── README.md
 ├── start-image2.vbs
@@ -317,7 +337,7 @@ image2-studio/
 
 - API Key 保存在当前浏览器本地
 - API Key 不会写入仓库文件
-- 本地启动时只监听本机地址；Render 部署时通过 `HOST=0.0.0.0` 对外开放
+- 本地启动时只监听本机地址；Cloudflare 只代理请求，不会保存 API Key
 - 如果部署到公网，不要把自己的 API Key 写死在代码里
 - 建议每个使用者填写自己的 Key
 
