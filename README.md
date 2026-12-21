@@ -267,6 +267,22 @@ public/index.html
 - Vercel
 - 自己的 VPS
 
+### Render 免费在线版
+
+仓库已经包含 `render.yaml`，可以一键创建免费 Web Service：
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Flczlichunzhe%2Fimage2-studio)
+
+部署步骤：
+
+1. 点击上面的 Deploy to Render
+2. 登录 GitHub，并允许 Render 读取 `image2-studio` 仓库
+3. 保持 Blueprint 中的 `Free` 方案，点击 Apply
+4. 等待构建完成，Render 会生成 `https://*.onrender.com` 地址
+5. 把生成后的网址发给朋友即可
+
+免费版闲置一段时间后会休眠，下次打开可能需要等待约 30 到 60 秒。不要把 API Key 写进 Render 环境变量，使用者在页面右上角填写自己的 Base URL 和 Key 即可。
+
 启动命令：
 
 ```bash
@@ -290,6 +306,7 @@ image2-studio/
 │   └── styles.css
 ├── server.js
 ├── package.json
+├── render.yaml
 ├── README.md
 ├── start-image2.vbs
 ├── 启动生图网站.vbs
@@ -300,7 +317,7 @@ image2-studio/
 
 - API Key 保存在当前浏览器本地
 - API Key 不会写入仓库文件
-- 默认只监听本机地址，适合自己电脑使用
+- 本地启动时只监听本机地址；Render 部署时通过 `HOST=0.0.0.0` 对外开放
 - 如果部署到公网，不要把自己的 API Key 写死在代码里
 - 建议每个使用者填写自己的 Key
 

@@ -7,7 +7,7 @@ const { URL } = require("node:url");
 const root = __dirname;
 const publicDir = path.join(root, "public");
 const port = Number(process.env.PORT || 4173);
-const host = process.env.HOST || "127.0.0.1";
+const host = process.env.HOST || (process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1");
 const maxBodyBytes = 48 * 1024 * 1024;
 
 const mimeTypes = {
